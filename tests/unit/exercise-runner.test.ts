@@ -1,4 +1,7 @@
 import React from "react";
+import { readFileSync } from "node:fs";
+import { OLYMPUS_ID } from "@/lib/olympus";
+import { PictureChoice } from "@/components/OlympusPictures";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ExerciseRunner from "@/components/ExerciseRunner";
@@ -45,6 +48,33 @@ beforeEach(async () => {
 });
 afterEach(() => { act(() => renderer.unmount()); vi.unstubAllGlobals(); });
 describe("20-question exercise flow", () => {
+  it("submits each picture choice once, including the final scene", async () => {
+    const sql = readFileSync("supabase/migrations/20261228202918_olympus_in_pictures.sql", "utf8");
+    const pictures = [...sql.matchAll(/\((\d+), '([^']+)', '([^']+)', '(\[.*?\])'\)/g)]
+      .reverse().map(([, n, prompt, correct, json], index) => ({
+        id: "c7bd6531-1964-4a7a-840a-" + n.padStart(12, "0"), position: index + 1,
+        prompt, options: JSON.parse(json), correct, exercise_id: OLYMPUS_ID, metadata: null,
+      }));
+    const expected = pictures.map(q => ({ question_id: q.id, student_answer: q.correct }));
+    act(() => renderer.unmount());
+    await act(async () => {
+      renderer = create(React.createElement(ExerciseRunner, {
+        exercise: { ...exercise, id: OLYMPUS_ID },
+        questions: pictures.map(({ correct, ...q }) => q), backHref: "/learn", attemptTicket: "qa",
+      }));
+    });
+    for (const [index, q] of pictures.entries()) {
+      const option = renderer.root.findAllByType("button").find(b =>
+        b.children.join("") === q.correct || b.findAllByType(PictureChoice).some(c => c.props.label === q.correct));
+      await act(async () => { await option!.props.onClick(); });
+      await click("Check");
+      expect(api.check).toHaveBeenLastCalledWith(OLYMPUS_ID, q.id, q.correct);
+      await click(index === 19 ? "Finish" : "Next");
+    }
+    expect(api.submit).toHaveBeenCalledTimes(1);
+    expect(api.submit).toHaveBeenCalledWith(OLYMPUS_ID, expected, "qa");
+  });
+
   it("restores an unfinished attempt after remount and clears its draft after saving", async () => {
     const store = new Map<string, string>();
     vi.stubGlobal("sessionStorage", { getItem: (k: string) => store.get(k) ?? null,

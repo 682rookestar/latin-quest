@@ -5,6 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Exercise, ExerciseQuestionPublic, GameType } from "@/lib/types";
 import { checkAnswer, submitExercise } from "@/app/learn/actions";
+import { pictureNumber } from "@/lib/olympus";
+import { PictureChoice, PicturePrompt } from "./OlympusPictures";
 
 type CollectedAnswer = { question_id: string; student_answer: string };
 type QuestionResult  = { question_id: string; is_correct: boolean; correct_answer: string; correct_count: number; total_count: number };
@@ -380,6 +382,16 @@ function QuestionView({
     return raw;
   }, [q.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const picture = pictureNumber(q.id);
+  if (picture) {
+    return (
+      <div className="mt-4">
+        <PicturePrompt number={picture} prompt={q.prompt} />
+        <OptionGrid opts={opts} answer={answer} setAnswer={setAnswer} locked={locked} pictures={picture <= 12} />
+      </div>
+    );
+  }
+
   if (game === "word_type_sort") {
     const md  = (q.metadata ?? {}) as { words: { word: string }[]; types: string[] };
     const ans = (answer || {}) as Record<string, string>;
@@ -480,7 +492,9 @@ function OptionGrid({
   answer,
   setAnswer,
   locked,
+  pictures = false,
 }: {
+  pictures?: boolean;
   opts:      string[];
   answer:    any;
   setAnswer: (v: any) => void;
@@ -494,15 +508,17 @@ function OptionGrid({
           <button
             key={idx}
             type="button"
+            aria-pressed={active}
             disabled={locked}
             onClick={() => setAnswer(o)}
-            className={`text-left p-3 rounded-lg border transition ${
+            className={`text-left p-3 rounded-lg border transition focus-visible:outline-sky ${pictures ? "relative px-1 sm:px-3" : ""} ${
               active
                 ? "border-sky bg-sky/15 text-sky"
                 : "border-ink/15 bg-ink/5 hover:bg-ink/10"
             }`}
           >
-            {o}
+            {pictures ? <PictureChoice label={o} /> : o}
+            {pictures && active && <span aria-hidden="true" className="absolute right-1 top-1 rounded-full bg-sky text-parchment px-1.5">✓</span>}
           </button>
         );
       })}

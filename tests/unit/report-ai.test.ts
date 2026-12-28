@@ -12,6 +12,7 @@ describe("report AI model configuration", () => {
 
   it("tries configured models first and removes duplicates", () => {
     expect(getReportAiModels({
+      NODE_ENV: "test",
       REPORT_AI_MODELS: "custom/first, inclusionai/ling-3.0-flash-vl-free",
       REPORT_AI_MODEL: "custom/legacy",
     } as NodeJS.ProcessEnv)).toEqual([

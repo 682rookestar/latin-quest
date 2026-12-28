@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { OLYMPUS_ID } from "@/lib/olympus";
+import { Portrait } from "@/components/OlympusPictures";
 
 const GAME_LABELS: Record<string, string> = {
   vocab_match: "Vocab match",
@@ -77,10 +79,11 @@ export default async function ChapterPage({ params }: { params: Promise<{ id: st
   // Split exercises into boss + topic-tagged + general
   const allExercises = (exercises ?? []) as any[];
   const boss = allExercises.find(e => e.is_boss);
+  const pictures = allExercises.find(e => e.id === OLYMPUS_ID);
   const topicMap: Record<string, any[]> = {};
   const general: any[] = [];
   for (const e of allExercises) {
-    if (e.is_boss) continue;
+    if (e.is_boss || e.id === OLYMPUS_ID) continue;
     if (e.grammar_topic_id) (topicMap[e.grammar_topic_id] ??= []).push(e);
     else general.push(e);
   }
@@ -117,6 +120,20 @@ export default async function ChapterPage({ params }: { params: Promise<{ id: st
           <p className="text-sm text-ink/60 mt-3 italic">{chapter.grammar_summary}</p>
         )}
       </header>
+
+      {pictures && (
+        <Link href={`/learn/chapter/${id}/exercise/${pictures.id}`}
+          className="card flex items-center gap-4 p-4 border-gold/40 bg-gradient-to-r from-gold/10 to-sky/5 hover:border-gold focus-visible:outline-sky">
+          <Portrait name="Minerva" className="w-20 sm:w-28 shrink-0 rounded-xl" />
+          <div>
+            <span className="text-xs font-semibold tracking-widest uppercase text-gold">Picture quiz · 20 questions</span>
+            <h2 className="h-display text-xl mt-1">{pictures.title}</h2>
+            <p className="text-sm text-ink/80">{pictures.description}</p>
+            {bestScore[pictures.id] != null && <p className="text-sm text-olive mt-1">Best: {bestScore[pictures.id]}%</p>}
+          </div>
+          <span aria-hidden="true" className="ml-auto text-sky text-2xl">→</span>
+        </Link>
+      )}
 
       {boss && (
         <section>

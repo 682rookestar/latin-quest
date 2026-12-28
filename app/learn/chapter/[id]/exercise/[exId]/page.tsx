@@ -5,6 +5,7 @@ import ExerciseRunner from "@/components/ExerciseRunner";
 import type { ExerciseQuestionPublic } from "@/lib/types";
 import { publicQuestionMetadata } from "@/lib/security";
 import { issueExerciseTicket } from "@/lib/exercise-ticket";
+import { OLYMPUS_ID } from "@/lib/olympus";
 
 const BOSS_SAMPLE_SIZE = 15;
 
@@ -52,6 +53,7 @@ export default async function ExercisePage({
       .from("exercises")
       .select("id, game_type, skill_id")
       .eq("chapter_id", exercise.chapter_id)
+      .neq("id", OLYMPUS_ID)
       .eq("is_boss", false);
 
     const siblingIds = (siblings ?? []).map((s: any) => s.id);
