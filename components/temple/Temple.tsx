@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { templeMove } from "@/app/learn/actions";
-import { rooms, objectives, type TempleView } from "@/lib/temple";
+import { backdrop, type Adventure, type TempleView } from "@/lib/temple";
 import { Tile } from "../ChapterPictures";
 import Puzzle, { symbols } from "./Puzzle";
 import s from "./temple.module.css";
@@ -17,7 +17,8 @@ const positions = [
 const fires = [[13,47],[23,44],[28,48],[17,43],[19,46]];
 const roman = ["I","II","III","IV","V"];
 
-export default function Temple({initial,backHref}:{initial:TempleView;backHref:string}) {
+export default function Temple({initial,backHref,adventure}:{initial:TempleView;backHref:string;adventure:Adventure}) {
+  const { rooms, number } = adventure;
   const [view,setView] = useState(initial);
   const [open,setOpen] = useState(false);
   const [gate,setGate] = useState(false);
@@ -38,7 +39,7 @@ export default function Temple({initial,backHref}:{initial:TempleView;backHref:s
     if (guard.current) return;
     guard.current=true; setBusy(true);setError("");
     try {
-      const result = await templeMove(action==="retry" ? undefined : {action,value,revision:view.revision,run:view.run});
+      const result = await templeMove(adventure.id, action==="retry" ? undefined : {action,value,revision:view.revision,run:view.run});
       if (!result.view) return setError(result.error || "Could not save. Retry.");
       const next=result.view;
       setView(next);
@@ -61,14 +62,14 @@ export default function Temple({initial,backHref}:{initial:TempleView;backHref:s
   return <div className={s.game}>
     <div>
       <div className={s.bar}>
-        <Link href={backHref}>‹ Chapter 6</Link>
+        <Link href={backHref}>‹ Chapter {number}</Link>
         <span className={s.eyebrow}>Adventure mode</span>
         <span>{view.step} / 20 solved</span>
       </div>
       <div className={s.track}><div style={{width:view.step*5+"%"}}/></div>
-      <div className={s.scene} key={room} style={{backgroundImage:`url(/temple/${room}.webp)`}}>
+      <div className={s.scene} key={room} style={{backgroundImage:`url(${backdrop(number,room)})`}}>
         <div className={s.heading}>
-          <div className={s.eyebrow}>Cumae · {complete?"Freedom":"Room "+roman[room]+" / V"}</div>
+          <div className={s.eyebrow}>{adventure.place} · {complete?"Freedom":"Room "+roman[room]+" / V"}</div>
           <h1>{complete?"You escaped!":current.name}</h1>
         </div>
         {[fires[room][0],100-fires[room][0]].map(x=><span key={x} className={s.fire} style={{left:x+"%",top:fires[room][1]+"%"}}/>)}
@@ -84,23 +85,23 @@ export default function Temple({initial,backHref}:{initial:TempleView;backHref:s
             {active && <strong>{gate?"Enter":site}</strong>}
           </button>;
         })}
-        {room===4 && (index>=2 || complete) && <div className={s.sibyl}><Tile index={32} className="w-full rounded-full ring-2 ring-amber-300"/></div>}
+        {number===6 && room===4 && (index>=2 || complete) && <div className={s.sibyl}><Tile index={32} className="w-full rounded-full ring-2 ring-amber-300"/></div>}
       </div>
       <div className={s.panel}>
         {complete ? <>
-          <div className={s.eyebrow}>The Sibyl’s verdict</div>
+          <div className={s.eyebrow}>{number===6?"The Sibyl’s verdict":adventure.title}</div>
           <h2>{correct}/20 first time · {correct*5}%</h2>
-          <p>“You have carried my words through every chamber. The road to Cumae is open.”</p>
+          <p>{adventure.ending}</p>
           <p>{view.moves} attempts · {view.hinted.length} {view.hinted.length===1?"hint":"hints"} · {Math.floor(view.seconds/60)}m {view.seconds%60}s · {view.saved?"Score saved":"Save pending"}</p>
           {view.missed.length>0 && <details><summary>Revisit {view.missed.length} inscriptions</summary>
-            {view.missed.map(i=><p key={i}><b>{objectives[i].line}</b> {objectives[i].instruction}</p>)}</details>}
+            {view.missed.map(i=><p key={i}><b>{view.review?.[i].line}</b> {view.review?.[i].instruction}</p>)}</details>}
           <div className={s.row}>
             <Link href={backHref}>Back to chapter</Link>
             <button className={s.primary} disabled={busy} onClick={()=>send(view.saved?"restart":"retry")}>{view.saved?"Play again":"Retry saving"}</button>
           </div>
         </> : <div className={s.brief}>
           <div aria-live="polite">
-            <div className={s.eyebrow}>{gate?current.seal+" seal collected":reviewing?"Cleared chamber":"Escape from the Temple"}</div>
+            <div className={s.eyebrow}>{gate?current.seal+" seal collected":reviewing?"Cleared chamber":adventure.title}</div>
             <p>{note || (gate ? "The door opens. Step into "+rooms[start].name+"." : current.story)}</p>
           </div>
           <button className={s.primary} onClick={()=>reviewing?(setExploring(null),setNote("")):examine(gate?3:index)}>
@@ -117,6 +118,6 @@ export default function Temple({initial,backHref}:{initial:TempleView;backHref:s
         {!complete && <p className={s.help}>Touch the glowing marker to investigate. First tries count for your score. Retry freely to escape. Solved puzzles save automatically.</p>}
       </div>
     </div>
-    {open && <Puzzle key={view.step} view={view} busy={busy} send={send} error={error} close={()=>setOpen(false)} />}
+    {open && <Puzzle site={current.sites[index]} key={view.step} view={view} busy={busy} send={send} error={error} close={()=>setOpen(false)} />}
   </div>;
 }

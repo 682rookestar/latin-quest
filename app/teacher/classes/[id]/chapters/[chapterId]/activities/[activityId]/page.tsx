@@ -7,7 +7,7 @@ import {
 } from "@/lib/activity-analytics";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { objectives, TEMPLE_ID } from "@/lib/temple";
+import { adventureFor, TEMPLE_ID } from "@/lib/temple";
 import { matches } from "@/lib/temple-server";
 
 const PAGE_SIZE = 1000;
@@ -60,18 +60,22 @@ export default async function ActivityDetail({
 
   const studentIds = (members ?? []).map((member) => member.student_id);
   // Restricted to this teacher's current class, after the ownership checks above.
-  const adventure = activityId === TEMPLE_ID && activity.game_type === "temple";
+  const adventure = activity.game_type === "temple" && adventureFor(activity.id);
+  let objectives: {line:string}[] = [];
   const runs = new Map<string, {step:number; hints:number[]; missed:string[]; elapsed:number|null}>();
   if (adventure && studentIds.length) {
     const admin = createAdminClient();
     const [progress, keys] = await Promise.all([
-      admin.from("temple_runs").select("pupil,step,hints,first_answers,started_at,finished_at").in("pupil", studentIds),
-      admin.from("exercise_questions").select("correct_answer").eq("exercise_id", TEMPLE_ID).order("position"),
+      admin.from(activity.id === TEMPLE_ID ? "temple_runs" : "adventure_runs")
+        .select("pupil,step,hints,first_answers,started_at,finished_at")
+        .match(activity.id === TEMPLE_ID ? {} : { exercise_id: activity.id }).in("pupil", studentIds),
+      admin.from("exercise_questions").select("correct_answer,prompt").eq("exercise_id", activity.id).order("position"),
     ]);
-    if (progress.error || keys.error || keys.data.length !== objectives.length) throw new Error("Cannot load temple progress");
+    if (progress.error || keys.error || keys.data.length !== 20) throw new Error("Cannot load temple progress");
+    objectives = keys.data.map(q => ({line:q.prompt}));
     for (const row of progress.data) {
       const missed = (row.first_answers as string[]).flatMap((answer,i) =>
-        matches(i,answer,keys.data[i].correct_answer) ? [] : [objectives[i].line]);
+        matches(activity.id,i,answer,keys.data[i].correct_answer) ? [] : [objectives[i].line]);
       runs.set(row.pupil,{step:row.step,hints:row.hints,missed,
         elapsed:row.finished_at ? Math.round((Date.parse(row.finished_at)-Date.parse(row.started_at))/1000) : null});
     }
@@ -136,7 +140,7 @@ export default async function ActivityDetail({
       </section>
 
       {adventure && <section>
-        <h2 className="h-display text-xl mb-3">Latest temple journey</h2>
+        <h2 className="h-display text-xl mb-3">Latest adventure</h2>
         <p className="text-sm text-ink/70 mb-3">First tries determine the score. Elapsed time includes breaks.</p>
         {pupilRows.map(pupil => {
           const run = runs.get(pupil.id);
@@ -176,7 +180,9 @@ export default async function ActivityDetail({
                       <div className="text-xs text-ink/50">{pupil.email}</div>
                     </td>
                     <td className="p-3">
-                      {pupil.summary.attempts ? <span className="chip-olive">Completed</span> : <span className="text-ink/40">Not attempted</span>}
+                      {pupil.summary.attempts ? <span className="chip-olive">Completed</span>
+                        : runs.has(pupil.id) ? <span className="text-gold">In progress</span>
+                        : <span className="text-ink/40">Not attempted</span>}
                     </td>
                     <td className="p-3 text-right font-mono">{pupil.summary.attempts}</td>
                     <td className="p-3 text-right">{pupil.summary.bestScore == null ? "-" : `${pupil.summary.bestScore}%`}</td>

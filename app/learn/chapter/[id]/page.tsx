@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { covers, pictureIds } from "@/lib/picture-rounds";
 import { Tile } from "@/components/ChapterPictures";
-import { TEMPLE_ID } from "@/lib/temple";
+import { adventureFor, backdrop } from "@/lib/temple";
 import { Portrait } from "@/components/OlympusPictures";
 
 const GAME_LABELS: Record<string, string> = {
@@ -82,11 +82,11 @@ export default async function ChapterPage({ params }: { params: Promise<{ id: st
   const allExercises = (exercises ?? []) as any[];
   const boss = allExercises.find(e => e.is_boss);
   const pictureRounds = allExercises.filter(e => pictureIds.includes(e.id));
-  const temple = allExercises.find(e => e.id === TEMPLE_ID && e.game_type === "temple");
+  const temple = adventureFor(allExercises.find(e => e.game_type === "temple" && adventureFor(e.id))?.id ?? "");
   const topicMap: Record<string, any[]> = {};
   const general: any[] = [];
   for (const e of allExercises) {
-    if (e.is_boss || pictureIds.includes(e.id) || e.id === TEMPLE_ID) continue;
+    if (e.is_boss || pictureIds.includes(e.id) || adventureFor(e.id)) continue;
     if (e.grammar_topic_id) (topicMap[e.grammar_topic_id] ??= []).push(e);
     else general.push(e);
   }
@@ -124,14 +124,14 @@ export default async function ChapterPage({ params }: { params: Promise<{ id: st
         )}
       </header>
 
-      {temple && <Link prefetch={false} href={`/learn/chapter/${id}/exercise/${TEMPLE_ID}`}
-        style={{backgroundImage:"linear-gradient(90deg,#070f20 5%,#070f2077 65%,#070f2022), url(/temple/0.webp)"}}
+      {temple && <Link prefetch={false} href={`/learn/chapter/${id}/exercise/${temple.id}`}
+        style={{backgroundImage:`linear-gradient(90deg,#070f20 5%,#070f2077 65%,#070f2022), url(${backdrop(temple.number,0)})`}}
         className="block rounded-xl border border-gold/60 bg-cover bg-center p-6 sm:p-9 hover:border-gold">
-        <span className="text-xs uppercase tracking-widest text-gold">Adventure mode · Chapter 6</span>
-        <h2 className="h-display mt-2 text-3xl">Escape from the Temple</h2>
+        <span className="text-xs uppercase tracking-widest text-gold">Adventure mode · Chapter {temple.number}</span>
+        <h2 className="h-display mt-2 text-3xl">{temple.title}</h2>
         <p className="mt-1">Five rooms. Twenty challenges. One way out.</p>
-        <span className="btn-gold mt-5">Enter the temple →</span>
-        {bestScore[TEMPLE_ID] != null && <span className="ml-4">Best: {bestScore[TEMPLE_ID]}%</span>}
+        <span className="btn-gold mt-5">{temple.number === 6 ? "Enter the temple" : "Enter the adventure"} →</span>
+        {bestScore[temple.id] != null && <span className="ml-4">Best: {bestScore[temple.id]}%</span>}
       </Link>}
 
       {pictureRounds.map(pictures => (

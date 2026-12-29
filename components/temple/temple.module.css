@@ -97,4 +97,15 @@
   .counter button {font-size:24px}
   .sequence {font-size:14px}
 }
+.stones,.wheels,.route {display:grid;gap:8px;margin:16px 0;grid-template-columns:repeat(2,minmax(0,1fr));overflow-wrap:anywhere}
+.stones button,.wheel {padding:10px 4px;border:1px solid var(--line);border-radius:12px;background:#14253d;min-height:48px}
+.stones button[aria-pressed=true]{background:#694515;border-color:var(--gold);box-shadow:inset 0 0 18px #ffba4277;color:#fff2cc}
+.stones button:disabled {opacity:.55}
+.wheels {grid-template-columns:repeat(3,minmax(0,1fr))}
+.wheel {display:grid;grid-template-rows:auto 44px 124px 44px;align-items:center;padding:6px 0;background:linear-gradient(#071021,#27445b,#071021)}
+.wheel strong,.wheel button,.route {color:var(--gold)}
+.wheel button {height:44px}
+.route span {padding:6px;border-bottom:1px solid var(--line)}
+.puzzle h2 {overflow-wrap:anywhere}
+@media(max-width:420px){.wheels{font-size:14px;gap:4px}}
 @media(prefers-reduced-motion:reduce){.game * {animation:none!important;transition:none!important}}

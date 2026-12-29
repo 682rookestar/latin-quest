@@ -5,7 +5,7 @@ import { scoreAnswerDetails } from "@/lib/scoring";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { verifyExerciseTicket } from "@/lib/exercise-ticket";
-import { TEMPLE_ID } from "@/lib/temple";
+import { adventureFor } from "@/lib/temple";
 import { playTemple } from "@/lib/temple-server";
 
 type ExerciseAccess = {
@@ -45,7 +45,7 @@ async function getStudentExerciseAccess(exerciseId: string): Promise<ExerciseAcc
   const { data: membership } = membershipResult;
   const { data: exercise } = exerciseResult;
   if (profile?.role !== "student" || !membership || !exercise ||
-      (exerciseId === TEMPLE_ID && exercise.game_type !== "temple")) {
+      (adventureFor(exerciseId) && exercise.game_type !== "temple")) {
     console.warn(JSON.stringify({
       level: "warning",
       event: "exercise_access_denied",
@@ -81,7 +81,7 @@ function questionBelongsToExercise(
   target: ExerciseAccess["exercise"],
   question: any
 ): boolean {
-  if (question.exercise_id === TEMPLE_ID) return false;
+  if (adventureFor(question.exercise_id)) return false;
   const source = Array.isArray(question.exercises)
     ? question.exercises[0]
     : question.exercises;
@@ -92,12 +92,13 @@ function questionBelongsToExercise(
     : question.exercise_id === target.id;
 }
 
-export async function templeMove(move: Parameters<typeof playTemple>[2]) {
-  const { access, reason } = await getStudentExerciseAccess(TEMPLE_ID);
+export async function templeMove(id: string, move: Parameters<typeof playTemple>[3]) {
+  if (!adventureFor(id)) return { error: "Adventure unavailable." };
+  const { access, reason } = await getStudentExerciseAccess(id);
   if (!access) return { error: reason === "session_expired" ? "Sign in again in another tab, then retry." : "Class access unavailable." };
   const { data } = await access.admin.rpc("consume_exercise_rate_limit", { p_student: access.userId, p_action: "check" });
   if (data !== true) return { error: "Please wait a minute and try again." };
-  const view = await playTemple(access.admin, access.userId, move);
+  const view = await playTemple(access.admin, access.userId, id, move);
   if (view.saved) revalidatePath(`/learn/chapter/${access.exercise.chapter_id}`);
   return { view };
 }
@@ -117,7 +118,7 @@ export async function checkAnswer(
       typeof studentAnswer !== "string" || studentAnswer.length > 5000) {
     return { error: "This answer could not be checked. Please try again." };
   }
-  if (exerciseId === TEMPLE_ID) return { error: "Use the adventure instead." };
+  if (adventureFor(exerciseId)) return { error: "Use the adventure instead." };
   const accessResult = await getStudentExerciseAccess(exerciseId);
   if (!accessResult.access) {
     return accessResult.reason === "session_expired"
@@ -183,7 +184,7 @@ export async function submitExercise(
   ) {
     throw new Error("Invalid answers");
   }
-  if (exerciseId === TEMPLE_ID) throw new Error("Use the adventure instead.");
+  if (adventureFor(exerciseId)) throw new Error("Use the adventure instead.");
   const questionIds = answers.map((a) => a.question_id);
   if (new Set(questionIds).size !== questionIds.length) throw new Error("Invalid answers");
   const accessResult = await getStudentExerciseAccess(exerciseId);

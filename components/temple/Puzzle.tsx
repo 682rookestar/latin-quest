@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Tile } from "../ChapterPictures";
 import { rooms, type TempleView } from "@/lib/temple";
+import WordLock from "./WordLock";
 import styles from "./temple.module.css";
 
 const portraits: Record<string,number> = { boy:35, girl:34, youth:36, king:33, sibyl:32 };
@@ -9,7 +10,8 @@ const actions = { sleep:40, warn:42, ask:45, reply:46 };
 const titles = { sibyl:"Sibyl", you:"You", both:"Both" };
 export const symbols = ["♨","✧","◉","▤","☀"];
 
-export default function Puzzle({view, busy, send, close, error}:{
+export default function Puzzle({site, view, busy, send, close, error}:{
+  site: string;
   view: TempleView; busy: boolean; send: (action:"hint"|"answer",value?:string)=>void; close:()=>void; error:string;
 }) {
   const [tokens,setTokens] = useState<string[]>([]);
@@ -24,7 +26,8 @@ export default function Puzzle({view, busy, send, close, error}:{
   },[]);
   const {step,puzzle} = view;
   if (!puzzle) return null;
-  const {kind,line,instruction,hint} = puzzle;
+  const {kind,line,instruction,hint,options} = puzzle;
+  const ready = !options || (tokens.length === (kind==="ignite"?2:kind==="wheels"?3:4) && tokens.every(Boolean));
   const room = Math.floor(step / 4);
   const size = step === 11 || kind === "path" || kind === "seals" ? 4 : 3;
   const max = step === 16 ? 3 : kind === "voices" ? (step === 19 ? 3 : 2) : size;
@@ -40,15 +43,16 @@ export default function Puzzle({view, busy, send, close, error}:{
       <button aria-label={"Add " + label} disabled={n===10} onClick={()=>update(n+1)}>+</button>
     </div>
   );
-  return <dialog ref={dialog} className={styles.overlay} aria-label="Temple puzzle"
+  return <dialog ref={dialog} className={styles.overlay} aria-label="Adventure puzzle"
     onCancel={event=>{ event.preventDefault(); if(!busy)close(); }}>
     <section className={styles.puzzle}>
       <button className={styles.close} onClick={close} disabled={busy} aria-label="Close puzzle">×</button>
-      <div className={styles.eyebrow}>{rooms[room].sites[step%4]} · {step+1} / 20</div>
-      <h2 lang="la">{line}</h2>
+      <div className={styles.eyebrow}>{site} · {step+1} / 20</div>
+      <h2 lang={kind==="restore" || kind==="wheels" ? "en" : "la"}>{kind==="wheels" ? "The word lock" : line}</h2>
       <p>{instruction}</p>
-      {step === 10 && <p className={styles.gold}>One word costs two coins.</p>}
+      {kind==='trade' && step === 10 && <p className={styles.gold}>One word costs two coins.</p>}
       <fieldset disabled={busy}>
+        {options && <WordLock kind={kind} line={line} options={options} tokens={tokens} setTokens={setTokens}/>}
         {kind === "lights" && <div className={styles.row}>
           {[1,2,3,4,5].map(i=><button key={i} aria-label={"Light "+i} aria-pressed={tokens.includes(String(i))}
             onClick={()=>setTokens(tokens.includes(String(i)) ? tokens.filter(t=>t!==String(i)) : [...tokens,String(i)].sort())}>
@@ -72,7 +76,7 @@ export default function Puzzle({view, busy, send, close, error}:{
           {rooms.slice(0,4).map(({seal},i)=><button key={seal} onClick={()=>append(seal.toLowerCase())}>
             <span aria-hidden className={styles.flame}>{symbols[i]}</span>{seal}</button>)}
         </div>}
-        {step === 17 && <div className={styles.row}>
+        {!options && step === 17 && <div className={styles.row}>
           {Object.entries(titles).map(([id,title])=><button key={id} onClick={()=>append(id)}>
             <span aria-hidden className={styles.flame}>{id==="sibyl"?"☾":id==="you"?"☀":"☯"}</span>{title}</button>)}
         </div>}
@@ -88,8 +92,8 @@ export default function Puzzle({view, busy, send, close, error}:{
         </div>}
         <div className={styles.row}>
           <button onClick={reset}>Reset</button>
-          <button className={styles.primary} disabled={!value || (["sequence","path","voices","seals"].includes(kind) && tokens.length!==max)}
-            onClick={()=>send("answer",value)}>{busy ? "Saving…" : kind==="trade"?"Make trade":kind==="voices"?"Perform":"Activate"}</button>
+          <button className={styles.primary} disabled={!ready || !value || (["sequence","path","voices","seals"].includes(kind) && tokens.length!==max)}
+            onClick={()=>send("answer",value)}>{busy ? "Saving…" : options ? "Unlock" : kind==="trade"?"Make trade":kind==="voices"?"Perform":"Activate"}</button>
           <button disabled={!!hint} onClick={()=>send("hint")}>Hint</button>
         </div>
       </fieldset>
