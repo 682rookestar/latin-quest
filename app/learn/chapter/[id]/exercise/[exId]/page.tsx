@@ -6,6 +6,9 @@ import type { ExerciseQuestionPublic } from "@/lib/types";
 import { publicQuestionMetadata } from "@/lib/security";
 import { issueExerciseTicket } from "@/lib/exercise-ticket";
 import { covers, pictureIds, publicVisual } from "@/lib/picture-rounds";
+import { TEMPLE_ID } from "@/lib/temple";
+import { playTemple, templeEnabled } from "@/lib/temple-server";
+import Temple from "@/components/temple/Temple";
 
 const BOSS_SAMPLE_SIZE = 15;
 
@@ -42,6 +45,10 @@ export default async function ExercisePage({
   // database clients. This server component may read them only after the
   // pupil, enrolment, exercise, and chapter-lock checks above have passed.
   const admin = createAdminClient();
+  if (exercise.id === TEMPLE_ID) {
+    if (!templeEnabled()) notFound();
+    return <Temple initial={await playTemple(admin, user.id)} backHref={`/learn/chapter/${id}`} />;
+  }
   let questions: any[] = [];
 
   if (exercise.is_boss) {
@@ -53,7 +60,7 @@ export default async function ExercisePage({
       .from("exercises")
       .select("id, game_type, skill_id")
       .eq("chapter_id", exercise.chapter_id)
-      .not("id", "in", `(${pictureIds.join(",")})`)
+      .not("id", "in", `(${[...pictureIds, TEMPLE_ID].join(",")})`)
       .eq("is_boss", false);
 
     const siblingIds = (siblings ?? []).map((s: any) => s.id);

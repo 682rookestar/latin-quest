@@ -6,6 +6,9 @@ import {
   type ActivityAttempt,
 } from "@/lib/activity-analytics";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { objectives, TEMPLE_ID } from "@/lib/temple";
+import { matches, templeEnabled } from "@/lib/temple-server";
 
 const PAGE_SIZE = 1000;
 
@@ -56,6 +59,23 @@ export default async function ActivityDetail({
   if (!chapter || !activity) redirect(`/teacher/classes/${id}`);
 
   const studentIds = (members ?? []).map((member) => member.student_id);
+  // Restricted to this teacher's current class, after the ownership checks above.
+  const adventure = activityId === TEMPLE_ID && templeEnabled();
+  const runs = new Map<string, {step:number; hints:number[]; missed:string[]; elapsed:number|null}>();
+  if (adventure && studentIds.length) {
+    const admin = createAdminClient();
+    const [progress, keys] = await Promise.all([
+      admin.from("temple_runs").select("pupil,step,hints,first_answers,started_at,finished_at").in("pupil", studentIds),
+      admin.from("exercise_questions").select("correct_answer").eq("exercise_id", TEMPLE_ID).order("position"),
+    ]);
+    if (progress.error || keys.error || keys.data.length !== objectives.length) throw new Error("Cannot load temple progress");
+    for (const row of progress.data) {
+      const missed = (row.first_answers as string[]).flatMap((answer,i) =>
+        matches(i,answer,keys.data[i].correct_answer) ? [] : [objectives[i].line]);
+      runs.set(row.pupil,{step:row.step,hints:row.hints,missed,
+        elapsed:row.finished_at ? Math.round((Date.parse(row.finished_at)-Date.parse(row.started_at))/1000) : null});
+    }
+  }
   const attempts: ActivityAttempt[] = [];
   if (studentIds.length) {
     for (let from = 0; ; from += PAGE_SIZE) {
@@ -115,6 +135,20 @@ export default async function ActivityDetail({
         <div className="card p-4"><div className="text-xs text-ink/60">Class average</div><div className="text-2xl font-semibold mt-1">{classSummary.averageScore == null ? "-" : `${classSummary.averageScore}%`}</div></div>
       </section>
 
+      {adventure && <section>
+        <h2 className="h-display text-xl mb-3">Latest temple journey</h2>
+        <p className="text-sm text-ink/70 mb-3">First tries determine the score. Elapsed time includes breaks.</p>
+        {pupilRows.map(pupil => {
+          const run = runs.get(pupil.id);
+          if (!run) return null;
+          return <div key={pupil.id} className="card p-4 mb-2">
+            <b>{pupil.name}</b> · {run.step}/20 solved · Hints: {run.hints.length}
+            {run.elapsed !== null && <> · {Math.floor(run.elapsed/60)}m {run.elapsed%60}s elapsed</>}
+            {!!run.missed.length && <p className="text-gold">Review: {run.missed.join(" · ")}</p>}
+            {!!run.hints.length && <p>Hints used for: {run.hints.map(i=>objectives[i].line).join(" · ")}</p>}
+          </div>;
+        })}
+      </section>}
       <section>
         <h2 className="h-display text-xl mb-3">Pupil activity</h2>
         {!pupilRows.length ? (

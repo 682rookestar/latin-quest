@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { covers, pictureIds } from "@/lib/picture-rounds";
 import { Tile } from "@/components/ChapterPictures";
+import { TEMPLE_ID } from "@/lib/temple";
+import { templeEnabled } from "@/lib/temple-server";
 import { Portrait } from "@/components/OlympusPictures";
 
 const GAME_LABELS: Record<string, string> = {
@@ -81,10 +83,11 @@ export default async function ChapterPage({ params }: { params: Promise<{ id: st
   const allExercises = (exercises ?? []) as any[];
   const boss = allExercises.find(e => e.is_boss);
   const pictureRounds = allExercises.filter(e => pictureIds.includes(e.id));
+  const temple = templeEnabled() && allExercises.find(e => e.id === TEMPLE_ID);
   const topicMap: Record<string, any[]> = {};
   const general: any[] = [];
   for (const e of allExercises) {
-    if (e.is_boss || pictureIds.includes(e.id)) continue;
+    if (e.is_boss || pictureIds.includes(e.id) || e.id === TEMPLE_ID) continue;
     if (e.grammar_topic_id) (topicMap[e.grammar_topic_id] ??= []).push(e);
     else general.push(e);
   }
@@ -121,6 +124,16 @@ export default async function ChapterPage({ params }: { params: Promise<{ id: st
           <p className="text-sm text-ink/60 mt-3 italic">{chapter.grammar_summary}</p>
         )}
       </header>
+
+      {temple && <Link href={`/learn/chapter/${id}/exercise/${TEMPLE_ID}`}
+        style={{backgroundImage:"linear-gradient(90deg,#070f20 5%,#070f2077 65%,#070f2022), url(/temple/0.webp)"}}
+        className="block rounded-xl border border-gold/60 bg-cover bg-center p-6 sm:p-9 hover:border-gold">
+        <span className="text-xs uppercase tracking-widest text-gold">Adventure mode · Chapter 6</span>
+        <h2 className="h-display mt-2 text-3xl">Escape from the Temple</h2>
+        <p className="mt-1">Five rooms. Twenty challenges. One way out.</p>
+        <span className="btn-gold mt-5">Enter the temple →</span>
+        {bestScore[TEMPLE_ID] != null && <span className="ml-4">Best: {bestScore[TEMPLE_ID]}%</span>}
+      </Link>}
 
       {pictureRounds.map(pictures => (
         <Link key={pictures.id} href={`/learn/chapter/${id}/exercise/${pictures.id}`}

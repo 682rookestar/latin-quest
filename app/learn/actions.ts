@@ -5,6 +5,8 @@ import { scoreAnswerDetails } from "@/lib/scoring";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { verifyExerciseTicket } from "@/lib/exercise-ticket";
+import { TEMPLE_ID } from "@/lib/temple";
+import { playTemple, templeEnabled } from "@/lib/temple-server";
 
 type ExerciseAccess = {
   userId: string;
@@ -78,6 +80,7 @@ function questionBelongsToExercise(
   target: ExerciseAccess["exercise"],
   question: any
 ): boolean {
+  if (question.exercise_id === TEMPLE_ID) return false;
   const source = Array.isArray(question.exercises)
     ? question.exercises[0]
     : question.exercises;
@@ -86,6 +89,17 @@ function questionBelongsToExercise(
   return target.is_boss
     ? source.chapter_id === target.chapter_id && source.is_boss === false
     : question.exercise_id === target.id;
+}
+
+export async function templeMove(move: Parameters<typeof playTemple>[2]) {
+  if (!templeEnabled()) throw new Error("Unavailable");
+  const { access, reason } = await getStudentExerciseAccess(TEMPLE_ID);
+  if (!access) return { error: reason === "session_expired" ? "Sign in again in another tab, then retry." : "Class access unavailable." };
+  const { data } = await access.admin.rpc("consume_exercise_rate_limit", { p_student: access.userId, p_action: "check" });
+  if (data !== true) return { error: "Please wait a minute and try again." };
+  const view = await playTemple(access.admin, access.userId, move);
+  if (view.saved) revalidatePath(`/learn/chapter/${access.exercise.chapter_id}`);
+  return { view };
 }
 
 // ─── Per-question check (for immediate feedback) ────────────────────────────
@@ -103,6 +117,7 @@ export async function checkAnswer(
       typeof studentAnswer !== "string" || studentAnswer.length > 5000) {
     return { error: "This answer could not be checked. Please try again." };
   }
+  if (exerciseId === TEMPLE_ID) return { error: "Use the adventure instead." };
   const accessResult = await getStudentExerciseAccess(exerciseId);
   if (!accessResult.access) {
     return accessResult.reason === "session_expired"
@@ -168,6 +183,7 @@ export async function submitExercise(
   ) {
     throw new Error("Invalid answers");
   }
+  if (exerciseId === TEMPLE_ID) throw new Error("Use the adventure instead.");
   const questionIds = answers.map((a) => a.question_id);
   if (new Set(questionIds).size !== questionIds.length) throw new Error("Invalid answers");
   const accessResult = await getStudentExerciseAccess(exerciseId);
