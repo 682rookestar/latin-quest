@@ -3,11 +3,6 @@ import { randomUUID } from "node:crypto";
 import type { createAdminClient } from "./supabase/admin";
 import { objectives, TEMPLE_ID, type TempleView } from "./temple";
 
-export function templeEnabled() {
-  return process.env.LATIN_QUEST_LOCAL_QA === "1" &&
-    process.env.NEXT_PUBLIC_SUPABASE_URL === "http://127.0.0.1:55321";
-}
-
 const hints = [
   "Prīma means first. Tertia means third.",
   "Verba is neuter plural. Tria means three.",
@@ -44,7 +39,6 @@ export function matches(step: number, answer: string, key: string) {
 }
 
 export async function playTemple(admin: Admin, pupil: string, move?: Move): Promise<TempleView> {
-  if (!templeEnabled()) throw new Error("Local adventure only");
   const load = async () => {
     // Never reuse a render-memoised GET after an insert or concurrent move.
     const { data, error } = await admin.from("temple_runs").select("*").eq("pupil", pupil)

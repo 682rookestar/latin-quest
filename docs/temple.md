@@ -1,6 +1,6 @@
-# Escape from the Temple — Chapter 6 local preview
+# Escape from the Temple — Chapter 6
 
-This branch uses the Latin Quest QA stack, not the live app. The route and server actions require LATIN_QUEST_LOCAL_QA=1 and Supabase on http://127.0.0.1:55321. No cloud migration is included.
+Deploy the app first, then apply the temple_adventure migration to add the Chapter 6 activity. The exercise record enables the card. Checkpoints are server-only; the standard class membership and chapter locks apply.
 
 With Docker QA already running and Chapter 6 (Prophecy) present, run:
 

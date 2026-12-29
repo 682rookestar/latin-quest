@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { verifyExerciseTicket } from "@/lib/exercise-ticket";
 import { TEMPLE_ID } from "@/lib/temple";
-import { playTemple, templeEnabled } from "@/lib/temple-server";
+import { playTemple } from "@/lib/temple-server";
 
 type ExerciseAccess = {
   userId: string;
@@ -39,12 +39,13 @@ async function getStudentExerciseAccess(exerciseId: string): Promise<ExerciseAcc
   const [profileResult, membershipResult, exerciseResult] = await Promise.all([
     supabase.from("profiles").select("role").eq("id", user.id).single(),
     supabase.from("class_members").select("class_id").eq("student_id", user.id).limit(1).maybeSingle(),
-    supabase.from("exercises").select("id, chapter_id, is_boss").eq("id", exerciseId).single(),
+    supabase.from("exercises").select("id, chapter_id, is_boss, game_type").eq("id", exerciseId).single(),
   ]);
   const { data: profile } = profileResult;
   const { data: membership } = membershipResult;
   const { data: exercise } = exerciseResult;
-  if (profile?.role !== "student" || !membership || !exercise) {
+  if (profile?.role !== "student" || !membership || !exercise ||
+      (exerciseId === TEMPLE_ID && exercise.game_type !== "temple")) {
     console.warn(JSON.stringify({
       level: "warning",
       event: "exercise_access_denied",
@@ -92,7 +93,6 @@ function questionBelongsToExercise(
 }
 
 export async function templeMove(move: Parameters<typeof playTemple>[2]) {
-  if (!templeEnabled()) throw new Error("Unavailable");
   const { access, reason } = await getStudentExerciseAccess(TEMPLE_ID);
   if (!access) return { error: reason === "session_expired" ? "Sign in again in another tab, then retry." : "Class access unavailable." };
   const { data } = await access.admin.rpc("consume_exercise_rate_limit", { p_student: access.userId, p_action: "check" });

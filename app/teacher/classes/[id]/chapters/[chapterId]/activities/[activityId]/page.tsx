@@ -8,7 +8,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { objectives, TEMPLE_ID } from "@/lib/temple";
-import { matches, templeEnabled } from "@/lib/temple-server";
+import { matches } from "@/lib/temple-server";
 
 const PAGE_SIZE = 1000;
 
@@ -60,7 +60,7 @@ export default async function ActivityDetail({
 
   const studentIds = (members ?? []).map((member) => member.student_id);
   // Restricted to this teacher's current class, after the ownership checks above.
-  const adventure = activityId === TEMPLE_ID && templeEnabled();
+  const adventure = activityId === TEMPLE_ID && activity.game_type === "temple";
   const runs = new Map<string, {step:number; hints:number[]; missed:string[]; elapsed:number|null}>();
   if (adventure && studentIds.length) {
     const admin = createAdminClient();

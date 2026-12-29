@@ -7,7 +7,7 @@ import { publicQuestionMetadata } from "@/lib/security";
 import { issueExerciseTicket } from "@/lib/exercise-ticket";
 import { covers, pictureIds, publicVisual } from "@/lib/picture-rounds";
 import { TEMPLE_ID } from "@/lib/temple";
-import { playTemple, templeEnabled } from "@/lib/temple-server";
+import { playTemple } from "@/lib/temple-server";
 import Temple from "@/components/temple/Temple";
 
 const BOSS_SAMPLE_SIZE = 15;
@@ -46,7 +46,7 @@ export default async function ExercisePage({
   // pupil, enrolment, exercise, and chapter-lock checks above have passed.
   const admin = createAdminClient();
   if (exercise.id === TEMPLE_ID) {
-    if (!templeEnabled()) notFound();
+    if (exercise.game_type !== "temple") notFound();
     return <Temple initial={await playTemple(admin, user.id)} backHref={`/learn/chapter/${id}`} />;
   }
   let questions: any[] = [];
