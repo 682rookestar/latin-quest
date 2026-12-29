@@ -5,7 +5,7 @@ import ExerciseRunner from "@/components/ExerciseRunner";
 import type { ExerciseQuestionPublic } from "@/lib/types";
 import { publicQuestionMetadata } from "@/lib/security";
 import { issueExerciseTicket } from "@/lib/exercise-ticket";
-import { OLYMPUS_ID } from "@/lib/olympus";
+import { covers, pictureIds, publicVisual } from "@/lib/picture-rounds";
 
 const BOSS_SAMPLE_SIZE = 15;
 
@@ -53,7 +53,7 @@ export default async function ExercisePage({
       .from("exercises")
       .select("id, game_type, skill_id")
       .eq("chapter_id", exercise.chapter_id)
-      .neq("id", OLYMPUS_ID)
+      .not("id", "in", `(${pictureIds.join(",")})`)
       .eq("is_boss", false);
 
     const siblingIds = (siblings ?? []).map((s: any) => s.id);
@@ -142,6 +142,7 @@ export default async function ExercisePage({
     const gameType = question.metadata?.__game_type ?? exercise.game_type;
     const metadata = {
       ...(publicQuestionMetadata(question.metadata, gameType) ?? {}),
+      ...(covers.has(exercise.id) ? { visual: publicVisual(question.metadata) } : {}),
       ...(question.metadata?.__game_type ? { __game_type: question.metadata.__game_type } : {}),
       ...(question.metadata?.__skill_id ? { __skill_id: question.metadata.__skill_id } : {}),
     };

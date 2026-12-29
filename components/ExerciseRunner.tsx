@@ -7,6 +7,8 @@ import type { Exercise, ExerciseQuestionPublic, GameType } from "@/lib/types";
 import { checkAnswer, submitExercise } from "@/app/learn/actions";
 import { pictureNumber } from "@/lib/olympus";
 import { PictureChoice, PicturePrompt } from "./OlympusPictures";
+import { ChapterPicturePrompt, Tile } from "./ChapterPictures";
+import { covers, publicVisual } from "@/lib/picture-rounds";
 
 type CollectedAnswer = { question_id: string; student_answer: string };
 type QuestionResult  = { question_id: string; is_correct: boolean; correct_answer: string; correct_count: number; total_count: number };
@@ -382,6 +384,17 @@ function QuestionView({
     return raw;
   }, [q.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const visual = covers.has(q.exercise_id) ? publicVisual(q.metadata?.visual) : null;
+  if (visual) {
+    return (
+      <div className="mt-4">
+        <ChapterPicturePrompt visual={visual} prompt={q.prompt} />
+        <OptionGrid opts={opts} answer={answer} setAnswer={setAnswer} locked={locked}
+          tiles={"tiles" in visual ? opts.map(o => visual.tiles[q.options.indexOf(o)]) : undefined} />
+      </div>
+    );
+  }
+
   const picture = pictureNumber(q.id);
   if (picture) {
     return (
@@ -493,8 +506,10 @@ function OptionGrid({
   setAnswer,
   locked,
   pictures = false,
+  tiles,
 }: {
   pictures?: boolean;
+  tiles?: number[];
   opts:      string[];
   answer:    any;
   setAnswer: (v: any) => void;
@@ -511,13 +526,16 @@ function OptionGrid({
             aria-pressed={active}
             disabled={locked}
             onClick={() => setAnswer(o)}
-            className={`text-left p-3 rounded-lg border transition focus-visible:outline-sky ${pictures ? "relative px-1 sm:px-3" : ""} ${
+            className={`text-left [overflow-wrap:anywhere] p-3 rounded-lg border transition focus-visible:outline-sky ${pictures ? "relative px-1 sm:px-3" : ""} ${
               active
                 ? "border-sky bg-sky/15 text-sky"
                 : "border-ink/15 bg-ink/5 hover:bg-ink/10"
             }`}
           >
-            {pictures ? <PictureChoice label={o} /> : o}
+            {tiles ? <span className="flex flex-col items-center gap-2 text-center">
+              <Tile index={tiles[idx]} className="w-full max-w-28 rounded-lg" />
+              <span>{o}{active && <span aria-hidden="true"> ✓</span>}</span>
+            </span> : pictures ? <PictureChoice label={o} /> : o}
             {pictures && active && <span aria-hidden="true" className="absolute right-1 top-1 rounded-full bg-sky text-parchment px-1.5">✓</span>}
           </button>
         );

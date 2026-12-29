@@ -28,7 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-screen" style={{ background: "#0B1220" }}>
         {role === "admin" && <AdminSessionGuard />}
         <header className="border-b border-white/10 sticky top-0 z-10" style={{ background: "rgba(11,18,32,0.9)", backdropFilter: "blur(12px)" }}>
-          <nav className="max-w-6xl mx-auto px-6 py-3 flex items-center justify-between">
+          <nav className="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap gap-y-2 items-center justify-between">
             <Link href="/" className="flex items-center gap-2 group">
               <span
                 aria-hidden
@@ -37,10 +37,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               >LQ</span>
               <span className="h-display tracking-wide group-hover:text-sky transition text-lg">Latin Quest</span>
             </Link>
-            <div className="flex items-center gap-3 text-sm">
+            <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-3 text-sm">
               {user ? (
                 <>
-                  <span className="text-ink/70">
+                  <span className="hidden lg:inline text-ink/70 break-all">
                     {displayName ?? user.email}
                     {role && <span className="ml-2 chip-wine">{role}</span>}
                   </span>
